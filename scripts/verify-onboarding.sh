@@ -22,8 +22,9 @@
 #              schedules, work/VERSION and the sentinel exist.
 #   (none)     every offline block: definition, work/, CONFIG.
 #   --live     the offline blocks plus the "does it actually work" pass —
-#              remotes reachable, and one read-only `preflight.sh <mode>` per
-#              scheduled run type as end-to-end proof.
+#              remotes reachable (the definition one also pushable), and
+#              one read-only `preflight.sh <mode>` per scheduled run type as
+#              end-to-end proof.
 #
 # Exit 0 iff nothing FAILed.
 
@@ -261,8 +262,10 @@ if [ "$LIVE" = 1 ]; then
   fi
 
   if [ -n "${GITHUB_REPO_WORK:-}" ]; then
-    . "$SCRIPT_DIR/lib/remote.sh"
-    if GIT_TERMINAL_PROMPT=0 git ls-remote "$(work_remote_url)" HEAD >/dev/null 2>&1; then
+    if ! . "$SCRIPT_DIR/lib/remote.sh" 2>/dev/null; then
+      fail live_state_remote "cannot source scripts/lib/remote.sh — the backup URL is unknown" \
+        "restore scripts/lib/remote.sh from the definition repo (git -C \$HOME checkout -- scripts/lib)"
+    elif GIT_TERMINAL_PROMPT=0 git ls-remote "$(work_remote_url)" HEAD >/dev/null 2>&1; then
       ok live_state_remote "state backup remote reachable"
     else
       # name the host, never the URL: WORK_BACKUP_REMOTE may embed a credential
