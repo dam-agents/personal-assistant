@@ -16,9 +16,10 @@
 #   .nothing_to_do == true  -> the agent ends the run immediately.
 #   otherwise               -> the agent processes the arrays per CLAUDE.md + docs/.
 #
-# Modes: brief | review | audit | artifact <file> | sender <channel> <id>.
+# Modes: brief | review | audit | artifact <file> | sender <channel> <id> |
+#        pair start|claim|status|clear.
 # Contracts: docs/brief.md, docs/review.md, docs/audit.md, docs/privacy.md ->
-# Artifacts, docs/conversation.md (sender).  State formats:
+# Artifacts, docs/conversation.md (sender), docs/privacy.md -> Pairing (pair).  State formats:
 # docs/tasks.md, docs/logging.md.
 #
 # The owner's content never leaves work/: task titles travel in the worklist (the
@@ -53,7 +54,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/lib/config.sh" || { echo "cannot source lib/config.sh" >&2; exit 1; }
 
 # The artifact gate runs inside another run and logs under that run's job.
-case "$MODE" in (artifact|sender) LOG_JOB="${LOG_JOB:-session}";; (*) LOG_JOB="$MODE";; esac
+case "$MODE" in (artifact|sender|pair) LOG_JOB="${LOG_JOB:-session}";; (*) LOG_JOB="$MODE";; esac
 if ! . "$SCRIPT_DIR/log.sh" 2>/dev/null; then logev() { :; }; fi
 
 # Scratch, cleaned up on every exit path — a leftover temp file is an audit finding.
@@ -523,6 +524,11 @@ mode_audit() {
     check injection_scan ok "no instruction-shaped or invisible text under work/"
   fi
 
+  # --- a pairing left open is an address claim nobody confirmed (docs/privacy.md -> Pairing)
+  pair_read
+  if [ "$P_STATE" = none ]; then check pairing ok "no owner pairing open"
+  else check pairing warn "an owner pairing is open ($P_STATE) — confirm or clear it in the direct session"; fi
+
   # --- the owner's content must never reach a log (docs/logging.md). Task titles are
   # the likeliest leak and the only content this script can compare against; titles
   # under 12 chars are skipped because a common word matching is not evidence.
@@ -799,12 +805,80 @@ mode_sender() { # <channel> <member id> from the platform's message metadata
        | jq -e --arg c "$ch" --arg i "$id" 'any(.[]; .channel==$c and .id==$i)' >/dev/null 2>&1; then
     addr=extra
   fi
-  if [ "$addr" = none ]; then log "sender: not the owner"; else log "sender: the owner ($addr address)"; fi
+  local pairing=false
+  if [ "$addr" = none ]; then
+    log "sender: not the owner"
+    pair_read && [ "$P_STATE" = pending ] && [ "$P_CHANNEL" = "$ch" ] && pairing=true
+  else log "sender: the owner ($addr address)"; fi
   jq -n --arg mode "$MODE" --arg addr "$addr" --arg ch "$ch" --argjson cfg "$CONFIG_JSON" \
-     --argjson logs "$(logs_json)" \
+     --argjson pairing "$pairing" --argjson logs "$(logs_json)" \
      '{mode:$mode, owner:($addr!="none"), address:(if $addr=="none" then null else $addr end),
-       channel:$ch, config:$cfg, logs:$logs}'
+       channel:$ch, pairing:$pairing, config:$cfg, logs:$logs}'
   logev info preflight "sender owner=$([ "$addr" = none ] && echo false || echo "true address=$addr")"
+}
+
+# -------------------------------------------------------------- pair ------
+# Binding an owner address from platform metadata instead of a pasted ID
+# (docs/privacy.md -> Pairing an owner address). work/PAIRING is one line of
+# bookkeeping: `channel=<ch> hash=<sha256|-> expires=<epoch> attempts=<n>
+# candidate=<ch:id|->`. Only the code's hash is kept, so nothing usable lands in
+# work/ or its backup. This mode never writes CONFIG.md — the direct session does,
+# after the owner confirmed the candidate.
+PAIRING="$WORK/PAIRING"
+PAIR_TTL=600 PAIR_MAX_ATTEMPTS=5
+sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum; else shasum -a 256; fi | cut -d' ' -f1; }
+pair_field() { tr ' ' '\n' < "$PAIRING" 2>/dev/null | sed -n "s/^$1=//p" | head -n1; }
+pair_read() { # -> P_STATE none|pending|claimed|expired|void, P_CHANNEL, P_CANDIDATE
+  P_STATE=none P_CHANNEL="" P_CANDIDATE=""
+  [ -f "$PAIRING" ] || return 0
+  P_CHANNEL="$(pair_field channel)"; P_CANDIDATE="$(pair_field candidate)"
+  local hash exp att
+  hash="$(pair_field hash)"; exp="$(num "$(pair_field expires)")"; att="$(num "$(pair_field attempts)")"
+  if [ -n "$P_CANDIDATE" ] && [ "$P_CANDIDATE" != - ]; then P_STATE=claimed
+  elif [ "$att" -ge "$PAIR_MAX_ATTEMPTS" ]; then P_STATE=void
+  elif [ -z "$hash" ] || [ "$hash" = - ] || [ "$(date -u +%s)" -ge "$exp" ]; then P_STATE=expired
+  else P_STATE=pending; fi
+}
+pair_out() { # <extra jq object>
+  pair_read
+  jq -n --arg mode "$MODE" --arg st "$P_STATE" --arg ch "$P_CHANNEL" --arg cand "$P_CANDIDATE" \
+     --argjson extra "$1" --argjson logs "$(logs_json)" \
+     '{mode:$mode, state:$st, channel:(if $ch=="" then null else $ch end),
+       candidate:(if $cand=="" or $cand=="-" then null else $cand end), logs:$logs} + $extra'
+}
+mode_pair() { # start <channel> | claim <channel> <id> <code> | status | clear
+  local sub="${1-}" ch="${2-}"
+  case "$sub" in
+    start) # direct session only: the code goes to the chat UI, never to a channel
+      case "$ch" in (slack|telegram) ;; (*) fail_out "pair start: channel must be slack or telegram";; esac
+      local code
+      code="PA-$(LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' < /dev/urandom 2>/dev/null | head -c 6)"
+      [ "${#code}" -eq 9 ] || fail_out "pair start: no randomness available"
+      printf 'channel=%s hash=%s expires=%s attempts=0 candidate=-\n' "$ch" \
+        "$(printf '%s' "$code" | sha256)" "$(( $(date -u +%s) + PAIR_TTL ))" > "$PAIRING"
+      log "pairing: code issued for $ch, valid $((PAIR_TTL / 60)) min"
+      logev info preflight "pair start channel=$ch"
+      pair_out "$(jq -n --arg c "$code" '{code:$c}')" ;;
+    claim) # from an inbound message whose sender is not the owner; <code> = its one token
+      local id="${3-}" given matched=false att
+      given="$(printf '%s' "${4-}" | tr '[:lower:]' '[:upper:]' | tr -d '[:space:]')"
+      pair_read
+      if [ "$P_STATE" = pending ] && [ "$P_CHANNEL" = "$ch" ] && [ -n "$id" ]; then
+        if [ "$(printf '%s' "$given" | sha256)" = "$(pair_field hash)" ]; then
+          printf 'channel=%s hash=- expires=0 attempts=0 candidate=%s:%s\n' "$ch" "$ch" "$id" > "$PAIRING"
+          matched=true; log "pairing: code matched — confirm the candidate in the direct session"
+        else
+          att=$(( $(num "$(pair_field attempts)") + 1 ))
+          sed -i.bak "s/ attempts=[0-9]*/ attempts=$att/" "$PAIRING" && rm -f "$PAIRING.bak"
+          log "pairing: wrong code ($att of $PAIR_MAX_ATTEMPTS)"
+        fi
+      else log "pairing: nothing pending on $ch"; fi
+      logev info preflight "pair claim matched=$matched"
+      pair_out "$(jq -n --argjson m "$matched" '{matched:$m}')" ;;
+    status) pair_out '{}' ;;
+    clear) rm -f "$PAIRING"; log "pairing: cleared"; logev info preflight "pair clear"; pair_out '{}' ;;
+    *) fail_out "pair: start <channel> | claim <channel> <id> <code> | status | clear" ;;
+  esac
 }
 
 case "$MODE" in
@@ -813,5 +887,6 @@ case "$MODE" in
   audit)  mode_audit ;;
   artifact) mode_artifact "${2-}" ;;
   sender) mode_sender "${2-}" "${3-}" ;;
+  pair) mode_pair "${2-}" "${3-}" "${4-}" "${5-}" ;;
   *) fail_out "unknown mode: $MODE" ;;
 esac

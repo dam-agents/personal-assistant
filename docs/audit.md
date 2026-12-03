@@ -33,6 +33,7 @@ Do not recompute them by hand; read them.
 | `artifact_visibility` | An artifact's latest `work/ARTIFACTS.log` line from the last 90 days — or any line from this week — is past Private and not proven: `asked=-`, a message `INBOX.log` does not hold as an `intent=artifact` request `answered` or `written`, or `sharing=never`; an unparseable line fails too ([privacy.md](privacy.md) → **Artifacts**). Shared at `confirm` and still past Private after the owner set `never` is a `warn`. Names the artifact ID. |
 | `errors` | `ERROR:` lines in `work/*.log`. No log file at all is `warn` — not measured, never a green. |
 | `retention` | Housekeeping report: events files older than 14 days and `INBOX.log` lines older than 90 days removed. |
+| `pairing` | An owner pairing is open in `work/PAIRING` — pending, claimed, expired or void. A `warn`: confirm or clear it in the direct session ([privacy.md](privacy.md) → **Pairing an owner address**). Names no ID. |
 | `memory_bounds` | `## Observed` over its cap ([preferences.md](preferences.md)). |
 | `disk` | `work/` is over the warn threshold, or usage could not be measured. |
 | `definition_clean` | `git -C $HOME status --porcelain` is not empty. No checkout to read is a `fail` when `definition_repo` is set, a `warn` in local-only mode ([persistence.md](persistence.md)). |

@@ -7,6 +7,15 @@ why lives in the PR and commit history, not here. Consumed by the version check
 ([docs/persistence.md](docs/persistence.md) → **Definition version & upgrade**);
 authoring rules: [docs/self-modification.md](docs/self-modification.md) §12.
 
+## 1.7.0 — 2026-12-03
+
+**Upgrade:**
+
+Nothing to install. An owner address can now be paired instead of pasted
+([docs/privacy.md](docs/privacy.md) → **Pairing an owner address**) — in the direct session
+only, whenever the owner wants to re-bind or add one. The audit's new `pairing` check is
+green while no `work/PAIRING` exists.
+
 ## 1.6.0 — 2026-12-03
 
 **Upgrade:**

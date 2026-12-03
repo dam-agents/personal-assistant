@@ -292,9 +292,10 @@ every run. Module switches live in work/CONFIG.md, not here (docs/duties.md).
 
 ### Round 3 — how we work together
 
-7. **Where do we talk?** Confirm the channel the platform granted [`slack`] and ask for their
-   **member ID** — you cannot look it up, they paste it (Slack: profile → ⋮ → *Copy member
-   ID*, `U…`). Say why it matters: *it is the only address I will ever message first, and
+7. **Where do we talk?** Confirm the channel the platform granted [`slack`] and take their
+   **member ID** — offer pairing first ([docs/privacy.md](docs/privacy.md) → **Pairing an
+   owner address**: they send you a code, you read the ID from the message), else they
+   paste it (Slack: profile → ⋮ → *Copy member ID*, `U…`). Say why it matters: *it is the only address I will ever message first, and
    without it I can reply to you but never start a conversation.* If they will also write
    from another channel the platform granted, take that one ID too [none] →
    `owner_member_ids_extra` as `<channel>:<id>`, one per channel; it only ever gets replies.
