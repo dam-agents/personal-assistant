@@ -66,6 +66,18 @@ out_inj="$(PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit
 assert_eq fail "$(inj "$out_inj" status)" "invisible text in MEMORY.md fails the audit"
 rm -f "$WORK/TASKS/T-0001.md" "$WORK/MEMORY.md"
 
+# --- memory_bounds reads the last date in an entry's brackets as when it was last seen
+mb() { run_preflight audit | jq -r '.checks[] | select(.id=="memory_bounds") | .status + " " + .detail'; }
+printf '# Memory\n\n## Preferences\n\n## Observed\n- [observed %s] old format, recent\n- [observed %s \302\267 seen %s \303\2273] first seen long ago, confirmed lately\n' \
+  "$(day -10)" "$(day -200)" "$(day -5)" > "$WORK/MEMORY.md"
+assert_contains "ok 2 observed" "$(mb)" "entries seen within 90 days are kept, in either format"
+printf -- '- [observed %s] dated text after the bracket, due %s\n' "$(day -100)" "$(day 0)" >> "$WORK/MEMORY.md"
+assert_contains "warn 1 observed entries last seen" "$(mb)" "an old-format entry past 90 days is due, whatever its text says"
+sed -i.bak '$d' "$WORK/MEMORY.md" && rm -f "$WORK/MEMORY.md.bak"
+printf -- '- [observed %s \302\267 seen %s \303\2272] not seen since\n' "$(day -200)" "$(day -120)" >> "$WORK/MEMORY.md"
+assert_contains "warn 1 observed entries last seen over 90 days ago" "$(mb)" "an entry last seen over 90 days ago is due to be dropped"
+rm -f "$WORK/MEMORY.md"
+
 # --- tmp: the run's own scratch dir matches the glob while it runs and is not a
 # leftover; one planted leftover must count as exactly one, on top of whatever this
 # machine's /tmp already holds.

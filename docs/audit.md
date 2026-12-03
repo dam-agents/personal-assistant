@@ -34,7 +34,7 @@ Do not recompute them by hand; read them.
 | `errors` | `ERROR:` lines in `work/*.log`. No log file at all is `warn` — not measured, never a green. |
 | `retention` | Housekeeping report: events files older than 14 days and `INBOX.log` lines older than 90 days removed. |
 | `pairing` | An owner pairing is open in `work/PAIRING` — pending, claimed, expired or void. A `warn`: confirm or clear it in the direct session ([privacy.md](privacy.md) → **Pairing an owner address**). Names no ID. |
-| `memory_bounds` | `## Observed` over its cap ([preferences.md](preferences.md)). |
+| `memory_bounds` | `## Observed` over its cap, holding entries while `memory_inference` is disabled, or holding an entry last seen over 90 days ago ([preferences.md](preferences.md)). |
 | `disk` | `work/` is over the warn threshold, or usage could not be measured. |
 | `definition_clean` | `git -C $HOME status --porcelain` is not empty. No checkout to read is a `fail` when `definition_repo` is set, a `warn` in local-only mode ([persistence.md](persistence.md)). |
 | `version` | Checked out, latest, and adopted versions disagree. Drift is reported, never fixed here. |
