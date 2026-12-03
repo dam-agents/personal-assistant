@@ -53,6 +53,10 @@ assert_eq false "$(run_preflight sender telegram 555 | jq -r '.pairing')" "an ex
 
 # --- bad input fails closed
 assert_contains "channel must be" "$(field "$(pair start whatsapp)" error)" "start refuses an unknown channel"
+mkdir -p "$SB/bin"; for t in sha256sum shasum; do printf '#!/bin/sh\nexit 127\n' > "$SB/bin/$t"; chmod +x "$SB/bin/$t"; done
+out="$(PATH="$SB/bin:$PATH" run_preflight pair start telegram)"
+assert_contains "no sha256 tool" "$(field "$out" error)" "start without a hash tool fails instead of storing an empty hash"
+assert_eq none "$(field "$out" code)" "and hands out no code"
 pair clear >/dev/null
 
 exit $FAILURES

@@ -854,8 +854,10 @@ mode_pair() { # start <channel> | claim <channel> <id> <code> | status | clear
       local code
       code="PA-$(LC_ALL=C tr -dc 'A-HJ-NP-Z2-9' < /dev/urandom 2>/dev/null | head -c 6)"
       [ "${#code}" -eq 9 ] || fail_out "pair start: no randomness available"
+      local hash; hash="$(printf '%s' "$code" | sha256 2>/dev/null)"
+      [ "${#hash}" -eq 64 ] || fail_out "pair start: no sha256 tool — paste the ID instead"
       printf 'channel=%s hash=%s expires=%s attempts=0 candidate=-\n' "$ch" \
-        "$(printf '%s' "$code" | sha256)" "$(( $(date -u +%s) + PAIR_TTL ))" > "$PAIRING"
+        "$hash" "$(( $(date -u +%s) + PAIR_TTL ))" > "$PAIRING"
       log "pairing: code issued for $ch, valid $((PAIR_TTL / 60)) min"
       logev info preflight "pair start channel=$ch"
       pair_out "$(jq -n --arg c "$code" '{code:$c}')" ;;
