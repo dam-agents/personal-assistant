@@ -37,7 +37,7 @@ Do not recompute them by hand; read them.
 | `definition_clean` | `git -C $HOME status --porcelain` is not empty. No checkout to read is a `fail` when `definition_repo` is set, a `warn` in local-only mode ([persistence.md](persistence.md)). |
 | `version` | Checked out, latest, and adopted versions disagree. Drift is reported, never fixed here. |
 | `tool_shims` | A CLI still reaches through a `mise` shim ([logging.md](logging.md) → **Tool path resolution**). |
-| `tmp` | Leftover `/tmp/personal-assistant-*` directories. |
+| `tmp` | Leftover `/tmp/personal-assistant-*` directories — the running pre-flight's own scratch excluded. |
 
 `failures[]` groups the week's `level: error` events into signatures; `stats` carries the
 week in numbers: runs and sends per proactive type, idle runs, inbound messages handled and
