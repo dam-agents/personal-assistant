@@ -119,7 +119,7 @@ assert_contains "scan_failed:remote_load" "$(rules "$out")" "the failed scan is 
 
 # --- the audit: past Private needs the owner's artifact request, at confirm
 audit_status() {
-  PA_SKIP_STRUCTURE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null \
+  PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null \
     | jq -r --arg k "$1" '.checks[] | select(.id=="artifact_visibility") | .[$k]'
 }
 names() { printf '%s' "$1" | grep -cE "(^|[ ,:])$2([ ,]|\$)"; }

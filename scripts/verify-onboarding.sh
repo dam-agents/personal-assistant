@@ -23,8 +23,9 @@
 #   (none)     every offline block: definition, work/, CONFIG.
 #   --live     the offline blocks plus the "does it actually work" pass —
 #              remotes reachable (the definition one also pushable), and
-#              one read-only `preflight.sh <mode>` per scheduled run type as
-#              end-to-end proof.
+#              one `PA_PROBE=1 preflight.sh <mode>` per scheduled run type as
+#              end-to-end proof: a probe, not a run, so it leaves no run line
+#              for the audit to count and changes no state.
 #
 # Exit 0 iff nothing FAILed.
 
@@ -283,7 +284,7 @@ if [ "$LIVE" = 1 ]; then
   warn live_channel "channel reachability is not scriptable — send yourself one test message via mcp__platform-outbound__send_channel_message and confirm it arrives"
 
   for m in brief review audit; do
-    out="$(PA_SKIP_STRUCTURE=1 bash "$SCRIPT_DIR/preflight.sh" "$m" 2>/dev/null)"
+    out="$(PA_PROBE=1 bash "$SCRIPT_DIR/preflight.sh" "$m" 2>/dev/null)"
     if printf '%s' "$out" | jq -e '.mode' >/dev/null 2>&1; then
       if printf '%s' "$out" | jq -e '.error' >/dev/null 2>&1; then
         fail "live_preflight_$m" "preflight $m reported: $(printf '%s' "$out" | jq -r '.error')" \

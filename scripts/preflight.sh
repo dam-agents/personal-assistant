@@ -7,6 +7,10 @@
 #   - NO git commit/push (the agent persists at end of run),
 #   - local writes only: the documented snooze->open flip, the audit's retention
 #     sweeps, its own log line, caches.
+#   - PA_PROBE=1 (set by verify-onboarding.sh --live): a probe, not a run — the
+#     same worklist, but no state write: no sent=0 run line (the audit would
+#     count it as a run), no snooze flip, no retention sweep, no nested
+#     structure check. Its structured log event is still written.
 #
 #   preflight.sh <mode>   -> one JSON object on stdout; everything else to stderr.
 #   .nothing_to_do == true  -> the agent ends the run immediately.
@@ -56,6 +60,11 @@ SCRATCH="$(mktemp -d "${TMPDIR:-/tmp}/personal-assistant-preflight.XXXXXX")" || 
 cleanup() { [ -n "$SCRATCH" ] && rm -rf "$SCRATCH"; }
 trap cleanup EXIT
 BAD_FILE="$SCRATCH/bad-rows"
+
+PROBE="${PA_PROBE:-0}"
+runline() { # <file> <line> — a run's own evidence, never written by a probe
+  [ "$PROBE" = 1 ] || printf '%s\n' "$2" >> "$WORK/$1"
+}
 
 trim() { local v="${1-}"; v="${v#"${v%%[![:space:]]*}"}"; printf '%s' "${v%"${v##*[![:space:]]}"}"; }
 num()  { case "${1-}" in (''|*[!0-9]*) printf 0;; (*) printf '%s' "$1";; esac; }
@@ -244,7 +253,9 @@ mode_brief() {
   waking="$(printf '%s' "$rows" | jq -c --arg today "$TODAY" \
     '[ .[] | select(.status=="snoozed" and .snoozed_until!="-" and .snoozed_until<=$today) ]')"
   wake_ids="$(printf '%s' "$waking" | jq -r '.[].id')"
-  if [ -n "$wake_ids" ]; then
+  if [ -n "$wake_ids" ] && [ "$PROBE" = 1 ]; then
+    log "probe: $(num "$(printf '%s\n' "$wake_ids" | grep -c .)") snoozed task(s) due to wake — left for the real run"
+  elif [ -n "$wake_ids" ]; then
     if printf '%s\n' "$wake_ids" | wake_snoozed; then
       log "woke $(num "$(printf '%s\n' "$wake_ids" | grep -c .)") snoozed task(s)"
       logev info preflight "brief woke $(num "$(printf '%s\n' "$wake_ids" | grep -c .)") snoozed row(s)"
@@ -279,7 +290,7 @@ EOF
   [ "$(bad_rows)" -eq 0 ] || log "WARN $(bad_rows) unparseable task row(s) — reported, left in place"
 
   if [ $((n_o + n_d + n_u + n_w)) -eq 0 ]; then
-    printf '%s brief day=%s sent=0 reason=nothing_due\n' "$NOW_ISO" "$TODAY" >> "$WORK/BRIEF.log"
+    runline BRIEF.log "$NOW_ISO brief day=$TODAY sent=0 reason=nothing_due"
     quiet_out nothing_due "brief: nothing due today ($TODAY) — quiet"
   fi
 
@@ -341,7 +352,7 @@ EOF
   [ "$(bad_rows)" -eq 0 ] || log "WARN $(bad_rows) unparseable task row(s) — reported, left in place"
 
   if [ $((n_open + n_done + n_drop)) -eq 0 ]; then
-    printf '%s review week=%s sent=0 reason=nothing_due\n' "$NOW_ISO" "$ISOWEEK" >> "$WORK/REVIEW.log"
+    runline REVIEW.log "$NOW_ISO review week=$ISOWEEK sent=0 reason=nothing_due"
     quiet_out nothing_due "review: nothing closed, dropped or open this week — quiet"
   fi
 
@@ -386,9 +397,9 @@ mode_audit() {
   since="$(day_plus -7)"; cut14="$(day_plus -14)"; cut90="$(day_plus -90)"
 
   # --- structure: the same verification onboarding ends with, offline.
-  # PA_SKIP_STRUCTURE is set by verify-onboarding.sh --live when it probes this
-  # mode, so the two never call each other in a loop.
-  if [ "${PA_SKIP_STRUCTURE:-0}" = 1 ]; then
+  # A probe comes from verify-onboarding.sh --live, so the two never call each
+  # other in a loop.
+  if [ "$PROBE" = 1 ]; then
     check structure warn "skipped — invoked from verify-onboarding.sh"
   elif [ -f "$SCRIPT_DIR/verify-onboarding.sh" ]; then
     local vout vfails
@@ -569,15 +580,13 @@ mode_audit() {
   fi
 
   # --- retention sweeps (the audit's only routine local writes besides its log line)
-  local removed=0 d
+  local removed=0 trimmed=0 d total keep line
   for f in "$WORK"/logs/events-*.jsonl; do
-    [ -e "$f" ] || continue
+    [ "$PROBE" != 1 ] && [ -e "$f" ] || continue
     d="$(basename "$f" .jsonl | sed 's/^events-//')"
     if [[ "$d" < "$cut14" ]]; then rm -f "$f" 2>/dev/null && removed=$((removed+1)); fi
   done
-  local trimmed=0
-  if [ -f "$WORK/INBOX.log" ] && [ -n "$SCRATCH" ]; then
-    local total keep line
+  if [ "$PROBE" != 1 ] && [ -f "$WORK/INBOX.log" ] && [ -n "$SCRATCH" ]; then
     total="$(num "$(grep -c . "$WORK/INBOX.log" 2>/dev/null)")"
     while IFS= read -r line; do
       d="${line:0:10}"
@@ -587,7 +596,8 @@ mode_audit() {
     trimmed=$((total - keep))
     if [ "$trimmed" -gt 0 ]; then mv -f "$SCRATCH/inbox.new" "$WORK/INBOX.log"; fi
   fi
-  check retention ok "removed $removed old events file(s), trimmed $trimmed ledger line(s)"
+  if [ "$PROBE" = 1 ]; then check retention ok "skipped — a probe sweeps nothing"
+  else check retention ok "removed $removed old events file(s), trimmed $trimmed ledger line(s)"; fi
 
   # --- memory bounds
   local observed
@@ -633,8 +643,14 @@ mode_audit() {
   if [ -n "$shimmed" ]; then check tool_shims warn "behind a mise shim: $shimmed — the fix belongs in the pod image"
   else check tool_shims ok "no shimmed CLI tools"; fi
 
-  # --- leftover temp dirs
-  local tmps; tmps="$(num "$(ls -d /tmp/personal-assistant-* 2>/dev/null | grep -c .)")"
+  # --- leftover temp dirs; this run's own scratch is live, not left over (-ef: the
+  # same directory however $TMPDIR spells its path)
+  local tmps=0 t
+  for t in /tmp/personal-assistant-*; do
+    [ -d "$t" ] || continue
+    [ -n "$SCRATCH" ] && [ "$t" -ef "$SCRATCH" ] && continue
+    tmps=$((tmps+1))
+  done
   if [ "$tmps" -gt 0 ]; then check tmp warn "$tmps leftover /tmp/personal-assistant-* dir(s)"
   else check tmp ok "no leftover temp directories"; fi
 

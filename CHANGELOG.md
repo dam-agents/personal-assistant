@@ -7,6 +7,14 @@ why lives in the PR and commit history, not here. Consumed by the version check
 ([docs/persistence.md](docs/persistence.md) → **Definition version & upgrade**);
 authoring rules: [docs/self-modification.md](docs/self-modification.md) §12.
 
+## 1.4.2 — 2026-12-03
+
+**Upgrade:**
+
+Nothing — the scripts are read per run. `verify-onboarding.sh --live` no longer leaves
+`sent=0` lines in `work/BRIEF.log` / `work/REVIEW.log`; lines it left before age out of the
+audit's 7-day window on their own.
+
 ## 1.4.1 — 2026-12-03
 
 **Upgrade:**

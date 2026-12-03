@@ -15,7 +15,7 @@ echo 2 > "$WORK/TASKS-counter"
 printf '{"ts":"%s","run":"r1","job":"brief","level":"error","event":"message_sent","msg":"brief failed: channel 503"}\n' \
   "$(now_iso)" > "$WORK/logs/events-$(day 0).jsonl"
 
-out="$(PA_SKIP_STRUCTURE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
+out="$(PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
 assert_eq audit "$(printf '%s' "$out" | jq -r '.mode')" "audit emits its mode"
 assert_eq false "$(printf '%s' "$out" | jq -r '.nothing_to_do')" "an audit always has work"
 assert_eq fail  "$(printf '%s' "$out" | jq -r '.checks[] | select(.id=="tasks_shape") | .status')" "unparseable row fails the shape check"
@@ -28,7 +28,7 @@ assert_eq fail "$(printf '%s' "$out" | jq -r '.checks[] | select(.id=="definitio
 # local-only (definition_repo empty): the same missing checkout is the deployment's shape,
 # reported as a warn — never a green, never a failed run (docs/persistence.md)
 sed -i.bak 's/^- definition_repo: .*/- definition_repo:/' "$WORK/CONFIG.md" && rm -f "$WORK/CONFIG.md.bak"
-out_local="$(PA_SKIP_STRUCTURE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
+out_local="$(PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
 assert_eq warn "$(printf '%s' "$out_local" | jq -r '.checks[] | select(.id=="definition_clean") | .status')" "local-only reports the missing checkout as a warn"
 sed -i.bak 's|^- definition_repo:.*|- definition_repo: acme/personal-assistant|' "$WORK/CONFIG.md" && rm -f "$WORK/CONFIG.md.bak"
 
@@ -40,7 +40,7 @@ assert_eq ok "$(printf '%s' "$out" | jq -r '.checks[] | select(.id=="log_hygiene
 # The token is assembled at runtime so this file holds no scanner-matchable literal.
 printf 'ghp_%036d\n' 0 > "$WORK/TASKS/T-0002.md"
 printf '%s brief day=%s sent=1 Quarterly summary draft\n' "$(now_iso)" "$(day 0)" > "$WORK/BRIEF.log"
-out_priv="$(PA_SKIP_STRUCTURE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
+out_priv="$(PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
 assert_eq fail "$(printf '%s' "$out_priv" | jq -r '.checks[] | select(.id=="secret_scan") | .status')" "a credential under work/ fails the audit"
 assert_contains "TASKS/T-0002.md" "$(printf '%s' "$out_priv" | jq -r '.checks[] | select(.id=="secret_scan") | .detail')" "secret_scan names the file"
 assert_eq 0 "$(printf '%s' "$out_priv" | jq -r '.checks[] | select(.id=="secret_scan") | .detail' | grep -c 'ghp_')" "secret_scan never carries the match"
@@ -49,8 +49,20 @@ assert_contains "T-0002" "$(printf '%s' "$out_priv" | jq -r '.checks[] | select(
 assert_eq 0 "$(printf '%s' "$out_priv" | jq -r '.checks[] | select(.id=="log_hygiene") | .detail' | grep -c 'Quarterly')" "log_hygiene never carries the title"
 rm -f "$WORK/TASKS/T-0002.md" "$WORK/BRIEF.log"
 
+# --- tmp: the run's own scratch dir matches the glob while it runs and is not a
+# leftover; one planted leftover must count as exactly one, on top of whatever this
+# machine's /tmp already holds.
+before=0; for t in /tmp/personal-assistant-*; do [ -d "$t" ] && before=$((before+1)); done
+LEFT="$(mktemp -d /tmp/personal-assistant-test.XXXXXX)"
+trap 'rm -rf "$SB" "$LEFT"' EXIT
+out_tmp="$(TMPDIR=/tmp PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
+assert_contains "$((before+1)) leftover" "$(printf '%s' "$out_tmp" | jq -r '.checks[] | select(.id=="tmp") | .detail')" "tmp counts the leftover, not its own scratch"
+rm -rf "$LEFT"
+[ "$before" -gt 0 ] || assert_eq ok "$(TMPDIR=/tmp PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null \
+  | jq -r '.checks[] | select(.id=="tmp") | .status')" "a clean /tmp reports tmp ok"
+
 mkdir -p "$WORK/.git"
-out2="$(PA_SKIP_STRUCTURE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
+out2="$(PA_PROBE=1 HOME="$SB" WORK_DIR="$WORK" TZ=UTC bash "$PREFLIGHT" audit 2>/dev/null)"
 assert_eq fail "$(printf '%s' "$out2" | jq -r '.checks[] | select(.id=="work_not_git") | .status')" "a git dir in work/ is caught"
 
 exit $FAILURES

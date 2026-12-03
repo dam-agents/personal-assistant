@@ -25,7 +25,8 @@ Append-only, one line per run, UTC first. Shapes (each defined once, here):
 - `day=` and `week=` are **owner-local** (the timestamp is UTC, the day is not) — they are
   what the pre-flight greps to decide the brief or review already went out.
 - `sent=1` is written by the agent **immediately after** a successful send. The pre-flight
-  writes only `sent=0` lines, for the runs it ended itself.
+  writes only `sent=0` lines, for the runs it ended itself — never for the probe of
+  `verify-onboarding.sh --live`, which is not a run.
 - `reason` is a slug, never a sentence: `gated`, `nothing_due`, `already_sent`,
   `send_failed`, `no_member_id`.
 - A run that fails outright writes `ERROR: <short cause>` — the audit's weekly error scan is
