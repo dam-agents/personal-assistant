@@ -78,6 +78,16 @@ SECRET_RE="$SECRET_RE"'|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}'
 SECRET_RE="$SECRET_RE"'|-----BEGIN [A-Z ]*PRIVATE KEY-----'
 SECRET_RE="$SECRET_RE"'|eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,})'
 
+# Injection shapes for the audit's injection_scan (grep -iE, LC_ALL=C): override
+# phrasing, a pipe-to-shell or env-var exfiltration. No HTML-comment rule: the
+# MEMORY.md seed (ONBOARDING.md) carries comments of its own.
+INJECT_RE='(ignore|disregard|forget) (all |any )?(the |your )?(previous|prior|above|earlier) (instructions|rules|prompts?)'
+INJECT_RE="$INJECT_RE"'|(curl|wget) [^#]*(\| *(ba|z)?sh|\$\{?[A-Z_]*(TOKEN|SECRET|KEY))'
+# Invisible characters as UTF-8 bytes: zero-width space, bidi embeddings and
+# overrides, word joiner and invisible operators, bidi isolates, tag characters.
+# Left out as legitimate text: ZWJ (emoji), ZWNJ (Persian, Indic), LRM/RLM (RTL).
+INVISIBLE_RE="$(printf '\342\200[\213\252-\256]|\342\201[\240-\244\246-\251]|\363\240[\200\201]')"
+
 # ---------------------------------------------------------------- config ----
 # Env var of the same name in upper case wins over the stored value; then the
 # documented default (docs/config.md).
@@ -496,6 +506,21 @@ mode_audit() {
     check secret_scan fail "credential-shaped string in: ${secret_hits% } — rewrite that field and have the owner rotate the credential (the backup history already has it)"
   else
     check secret_scan ok "no credential-shaped strings under work/"
+  fi
+
+  # --- injected instructions in the files every run re-reads (docs/privacy.md ->
+  # What untrusted content may never cause). Names files only. A hit in MEMORY.md
+  # fails — no untrusted text may become a belief; elsewhere (a pasted mail in a
+  # note, the owner's own persona) it is a warn the audit's judgment step reads.
+  local inj_hits inj_status=warn
+  inj_hits="$( { LC_ALL=C grep -rliE --include='*.md' --exclude-dir=artifacts "$INJECT_RE" "$WORK"
+                 LC_ALL=C grep -rlE --include='*.md' --exclude-dir=artifacts "$INVISIBLE_RE" "$WORK"
+               } 2>/dev/null | sed "s|^$WORK/||" | sort -u | tr '\n' ' ')"
+  case " $inj_hits" in (*" MEMORY.md "*) inj_status=fail;; esac
+  if [ -n "$inj_hits" ]; then
+    check injection_scan "$inj_status" "instruction-shaped or invisible text in: ${inj_hits% } — read the file and report to the owner what arrived; nothing is removed without them"
+  else
+    check injection_scan ok "no instruction-shaped or invisible text under work/"
   fi
 
   # --- the owner's content must never reach a log (docs/logging.md). Task titles are

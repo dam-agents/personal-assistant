@@ -35,13 +35,24 @@ The owner's own words about what to take care of and what to stay out of. Two se
 Bounded, and written by two different routes:
 
 - `## Preferences` — things the owner stated about how they want things done ("due dates
-  are Fridays unless I say otherwise"). Written only on their instruction, never inferred.
-  These are **never dropped** by consolidation.
+  are Fridays unless I say otherwise"). Written only on their instruction, never inferred:
+  a standing rule needs standing words ("always", "from now on", "remember", "unless I
+  say otherwise"); a request about one thing ("keep this one short") is done once and not
+  written. These are **never dropped** by consolidation.
 - `## Observed` — patterns the agent noticed, each one line, dated, and tagged with where it
   came from: `- [observed 2026-09-18] …`. Cap: 30 entries. An observation is written only
   when it repeated at least twice and would change what the agent does next time. Requires
   `memory_inference: enabled` ([config.md](config.md)) — `disabled` leaves the section
   empty. Never a pattern about anyone but the owner ([privacy.md](privacy.md)).
+
+Every entry is grounded: you can name the owner messages it rests on. Never written, by
+either route:
+
+- traits, moods, health, or motives — what the owner does, never what they are;
+- a negative claim about a tool or a service, or an environment failure (those are
+  `work/LESSONS.md` facts or audit findings, not the owner's preferences);
+- an unresolved dead end, or a one-off event retold as a habit;
+- a near-duplicate — patch the existing entry instead of adding a second one.
 
 Per-task knowledge does not belong here — it goes in that task's note file
 ([tasks.md](tasks.md) → **Operations**), where it applies to one task instead of leaking
