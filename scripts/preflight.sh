@@ -16,8 +16,9 @@
 #   .nothing_to_do == true  -> the agent ends the run immediately.
 #   otherwise               -> the agent processes the arrays per CLAUDE.md + docs/.
 #
-# Modes: brief | review | audit | artifact <file>.  Contracts: docs/brief.md,
-# docs/review.md, docs/audit.md, docs/privacy.md -> Artifacts.  State formats:
+# Modes: brief | review | audit | artifact <file> | sender <channel> <id>.
+# Contracts: docs/brief.md, docs/review.md, docs/audit.md, docs/privacy.md ->
+# Artifacts, docs/conversation.md (sender).  State formats:
 # docs/tasks.md, docs/logging.md.
 #
 # The owner's content never leaves work/: task titles travel in the worklist (the
@@ -52,7 +53,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/lib/config.sh" || { echo "cannot source lib/config.sh" >&2; exit 1; }
 
 # The artifact gate runs inside another run and logs under that run's job.
-case "$MODE" in (artifact) LOG_JOB="${LOG_JOB:-session}";; (*) LOG_JOB="$MODE";; esac
+case "$MODE" in (artifact|sender) LOG_JOB="${LOG_JOB:-session}";; (*) LOG_JOB="$MODE";; esac
 if ! . "$SCRIPT_DIR/log.sh" 2>/dev/null; then logev() { :; }; fi
 
 # Scratch, cleaned up on every exit path — a leftover temp file is an audit finding.
@@ -110,6 +111,15 @@ TASK_PREFIX="$(cfgv task_prefix T)"
 LEAD_DAYS="$(num "$(cfgv reminder_lead_days 1)")"
 STALE_DAYS="$(num "$(cfgv stale_task_days 14)")"
 DEFINITION_REPO="$(cfgv definition_repo '')"
+# The owner's other-channel addresses. One bad entry and none is honored: an address
+# that might be a typo for someone else's is never trusted (docs/config.md).
+EXTRA_JSON='[]'
+EXTRA_LINES="$(owner_extra "$OWNER_CHANNEL" "$(cfgv owner_member_ids_extra '')")"
+if printf '%s\n' "$EXTRA_LINES" | grep -q '^bad '; then
+  log "WARN owner_member_ids_extra is invalid — no extra owner address is honored; verify-onboarding.sh names the entry"
+elif [ -n "$EXTRA_LINES" ]; then
+  EXTRA_JSON="$(printf '%s\n' "$EXTRA_LINES" | sed 's/^ok //' | jq -Rc 'split(" ") | {channel:.[0], id:.[1]}' | jq -sc '.')"
+fi
 [ "$LEAD_DAYS" -gt 0 ] 2>/dev/null || LEAD_DAYS=1
 [ "$STALE_DAYS" -gt 0 ] 2>/dev/null || STALE_DAYS=14
 
@@ -136,10 +146,10 @@ CONFIG_JSON="$(jq -n \
   --arg dd "$DUTY_DRAFTING" --arg brief "$DAILY_BRIEF" --arg review "$WEEKLY_REVIEW" \
   --arg audit "$AUDIT_REPORT" --arg web "$WEB_RESEARCH" --arg prefix "$TASK_PREFIX" \
   --arg stranger "$STRANGER_POLICY" --arg meminf "$MEMORY_INFERENCE" --arg share "$ARTIFACT_SHARING" \
-  --arg repo "$DEFINITION_REPO" --argjson lead "$LEAD_DAYS" --argjson stale "$STALE_DAYS" \
+  --arg repo "$DEFINITION_REPO" --argjson extra "$EXTRA_JSON" --argjson lead "$LEAD_DAYS" --argjson stale "$STALE_DAYS" \
   --arg today "$TODAY" --arg week "$ISOWEEK" \
   '{timezone:$tz, today:$today, iso_week:$week, owner_member_id:$owner,
-    owner_channel:$channel, display_name:$display, dm_control:$dm,
+    owner_channel:$channel, owner_member_ids_extra:$extra, display_name:$display, dm_control:$dm,
     channel_notifications:$notify, duty_tasks:$dt, duty_briefing:$db,
     duty_answers:$da, duty_drafting:$dd, daily_brief:$brief, weekly_review:$review,
     audit_report:$audit, web_research:$web, task_prefix:$prefix,
@@ -752,10 +762,31 @@ mode_artifact() {
   else logev info preflight "artifact $n finding(s)"; fi
 }
 
+# -------------------------------------------------------------- sender ----
+# Who wrote an inbound message (docs/conversation.md step 2). The owner is a
+# (channel, ID) pair: owner_member_id on owner_channel, or one valid
+# owner_member_ids_extra entry. An ID alone never matches — not on another channel.
+mode_sender() { # <channel> <member id> from the platform's message metadata
+  local ch="${1-}" id="${2-}" addr=none
+  if [ -n "$id" ] && [ "$id" = "$OWNER_ID" ] && [ "$ch" = "$OWNER_CHANNEL" ]; then
+    addr=primary
+  elif [ -n "$ch" ] && [ -n "$id" ] && printf '%s' "$EXTRA_JSON" \
+       | jq -e --arg c "$ch" --arg i "$id" 'any(.[]; .channel==$c and .id==$i)' >/dev/null 2>&1; then
+    addr=extra
+  fi
+  if [ "$addr" = none ]; then log "sender: not the owner"; else log "sender: the owner ($addr address)"; fi
+  jq -n --arg mode "$MODE" --arg addr "$addr" --arg ch "$ch" --argjson cfg "$CONFIG_JSON" \
+     --argjson logs "$(logs_json)" \
+     '{mode:$mode, owner:($addr!="none"), address:(if $addr=="none" then null else $addr end),
+       channel:$ch, config:$cfg, logs:$logs}'
+  logev info preflight "sender owner=$([ "$addr" = none ] && echo false || echo "true address=$addr")"
+}
+
 case "$MODE" in
   brief)  mode_brief ;;
   review) mode_review ;;
   audit)  mode_audit ;;
   artifact) mode_artifact "${2-}" ;;
+  sender) mode_sender "${2-}" "${3-}" ;;
   *) fail_out "unknown mode: $MODE" ;;
 esac

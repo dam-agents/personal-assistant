@@ -7,6 +7,19 @@ why lives in the PR and commit history, not here. Consumed by the version check
 ([docs/persistence.md](docs/persistence.md) → **Definition version & upgrade**);
 authoring rules: [docs/self-modification.md](docs/self-modification.md) §12.
 
+## 1.5.0 — 2026-12-03
+
+**Upgrade:**
+
+1. A new optional `work/CONFIG.md` key, `owner_member_ids_extra` — missing → no extra
+   address, behavior unchanged. Offer it to the owner once, in the direct session: their own
+   address on another channel the platform granted, one per channel, lets them write from
+   there too and get the reply there; briefs and reviews still go to `owner_member_id`.
+   Write it only if they confirm, then run `bash "$HOME/scripts/verify-onboarding.sh"` and
+   apply every `FAIL` line's `fix:`.
+2. Every inbound message is now identified with `preflight.sh sender <channel> <id>`
+   ([docs/conversation.md](docs/conversation.md)) — nothing to install.
+
 ## 1.4.2 — 2026-12-03
 
 **Upgrade:**

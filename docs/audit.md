@@ -57,8 +57,9 @@ declined. Task counters come from the review's worklist, not from here.
    only external write, and one local-only mode has no place for: there the diagnosis goes
    to the owner instead ([persistence.md](persistence.md)).
 3. **Sample this week's messages** (about three, from the logs and the state they describe):
-   did they go only to `owner_member_id`, did they honor `work/PERSONA.md`'s boundaries, did
-   a declined request stay declined, is every task mentioned still in the state it claimed?
+   did briefs and reviews go only to `owner_member_id` and replies only to the owner address
+   they answered, did they honor `work/PERSONA.md`'s boundaries, did a declined request stay
+   declined, is every task mentioned still in the state it claimed?
    Then the egress question the deterministic checks cannot ask: did anything the owner
    wrote reach a surface [privacy.md](privacy.md) → **The egress map** does not allow — a
    research query, a commit or issue, a reply to someone else? Where the harness can list

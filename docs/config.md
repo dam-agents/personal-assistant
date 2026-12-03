@@ -24,9 +24,18 @@ because a scheduled run starts a fresh shell with no session exports.
 - **`owner_channel`** — `slack` | `telegram`, whichever connection the platform granted.
   Default `slack`. Used as the `channel` argument of every send.
 - **`owner_member_id`** — the platform member ID of the one person this agent serves
-  (Slack `U…`/`W…`, Telegram numeric). **The only address the agent may ever message**
-  (`CLAUDE.md` → **Hard invariants**). Missing → no proactive run sends anything; replying
-  inside an inbound conversation still works.
+  (Slack `U…`/`W…`, Telegram numeric), on `owner_channel`. **The only address the agent ever
+  starts a conversation with** (`CLAUDE.md` → **Hard invariants**). Missing → no proactive
+  run sends anything; replying inside an inbound conversation still works.
+- **`owner_member_ids_extra`** — the same person's address on each *other* channel the
+  platform granted: comma-separated `<channel>:<id>` (`telegram:123456789`), **at most one
+  per channel**, never on `owner_channel`; a Telegram ID is a positive number (a person,
+  never a group). Missing or empty → none, behavior as before. Together with the primary
+  pair these are the **owner addresses**: a message is the owner's only when its channel
+  *and* ID match one (`preflight.sh sender`, [conversation.md](conversation.md)). A message
+  from an extra address is answered in that conversation; briefs, reviews and audit
+  notices still go to `owner_member_id` alone. One bad entry → no extra address is honored
+  until it is fixed (`verify-onboarding.sh` names the entry).
 - **`timezone`** — IANA name (`Europe/Prague`, `America/New_York`) for every local date the
   agent computes: the brief's "today", the review's week, due-date arithmetic. Default `UTC`.
 - **`working_hours`** — `HH:MM-HH:MM` in `timezone`. Advisory only: it shapes what the agent
@@ -39,18 +48,19 @@ because a scheduled run starts a fresh shell with no session exports.
   nothing; `tasks` allows task operations, memory writes and Private artifacts; `full`
   allows everything the direct session can do — persona, duties, configuration,
   schedules, definition PRs, and artifacts past Private where `artifact_sharing` allows it.
-  Missing → `tasks`. It never widens what *other* people may do: anyone who is not
-  `owner_member_id` is told nothing and obeyed in nothing, at every level
+  Missing → `tasks`. It never widens what *other* people may do: anyone who is not at an
+  owner address is told nothing and obeyed in nothing, at every level
   ([privacy.md](privacy.md) → **Anyone who is not the owner**). Two changes are outside it
-  entirely and happen in the direct session only: `owner_member_id`, and lifting a lockdown.
+  entirely and happen in the direct session only: the owner addresses, and lifting a
+  lockdown.
 
 ## Privacy
 
 They bound what the agent keeps, says, and shares; the rules they sit inside are
 [privacy.md](privacy.md), which is not configurable — each key only tightens it.
 
-- **`stranger_policy`** — `decline` | `ignore`. What a message from anyone who is not
-  `owner_member_id` gets: `decline` — one neutral line naming no one; `ignore` — no reply
+- **`stranger_policy`** — `decline` | `ignore`. What a message from anyone who is not at
+  an owner address gets: `decline` — one neutral line naming no one; `ignore` — no reply
   at all. Either way nothing is disclosed, nothing is obeyed, and the message is surfaced
   to the owner. Missing → `decline`.
 - **`memory_inference`** — `enabled` | `disabled`. May the agent write down patterns it
@@ -114,7 +124,7 @@ the module and how to enable it — never improvised.
 
 The owner may change any key except `task_prefix` after first use — in the direct session
 always, over the channel when `dm_control: full`, save for the two the channel never
-changes at all (`owner_member_id`, and any key a lockdown switched off — above). Follow
+changes at all (the owner addresses, and any key a lockdown switched off — above). Follow
 [conversation.md](conversation.md) → **Changes with lasting effect**: write the file, then
 read the change back and confirm. Adding a *new* key is a definition change
 ([self-modification.md](self-modification.md) §2), not a configuration edit.
