@@ -83,19 +83,27 @@ for c in gh jq; do case "$(command -v "$c")" in (*/shims/*) echo "SHIMMED: $c";;
 `/home/agent` is `$HOME` — it holds secrets (`.ssh`, `.claude`, `.config`) and `work/`. The
 repo's allowlist `.gitignore` is what makes a repo-at-`$HOME` safe. Do **not** `git clone`
 into `$HOME` (needs an empty dir) — init + fetch + hard-reset instead, which never touches
-untracked files:
+untracked files. A checkout already at a clean `origin/main` skips the reset; otherwise
+the reset overwrites only the definition's tracked files — the one overwrite onboarding
+makes. If a permission guard refuses it, report that to the operator instead of
+working around it:
 
 ```bash
 cd /home/agent
 if [ -n "${DEFINITION_REPO:-}" ]; then
   if [ ! -d /home/agent/.git ]; then
-    git init -q
+    git init -q -b main
     git remote add origin "https://${DEF_HOST:-github.com}/$DEFINITION_REPO.git"
   else
     git remote set-url origin "https://${DEF_HOST:-github.com}/$DEFINITION_REPO.git"
   fi
   if git fetch -q origin main; then
-    git reset --hard origin/main
+    if [ "$(git rev-parse -q --verify HEAD)" = "$(git rev-parse origin/main)" ] \
+       && git diff --quiet HEAD; then
+      [ "$(git symbolic-ref -q --short HEAD)" = main ] || git checkout -q -B main
+    else
+      git reset --hard origin/main
+    fi
     git branch --set-upstream-to=origin/main main 2>/dev/null || true
   else
     echo "LOCAL-ONLY: definition remote unreachable — keeping the files on the volume"

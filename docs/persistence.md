@@ -64,7 +64,10 @@ owner in full, and exactly three capabilities are unavailable —
 - **no version check and no self-update**: the definition is whatever the volume holds
   (the audit reports it "not measured", never a green);
 - **no definition PR and no tracking issue**: an owner-requested definition change is
-  written on a local branch and the owner is told a PR cannot be opened from here;
+  written on a local branch and the owner is told a PR cannot be opened from here. A
+  remote that reads but refuses a push (a credential for another host only) loses this
+  one capability alone — `verify-onboarding.sh --live` reports it as
+  `live_definition_push`;
 - **no `work/` backup**: the volume is the only copy (section above).
 
 Each degrades where it happens — a log line and a `warn`, never a failed run. An empty
@@ -151,7 +154,7 @@ git -C /home/agent checkout -b "fix/<short-slug>" origin/main
 git -C /home/agent add -- CLAUDE.md AGENTS.md ONBOARDING.md README.md VERSION CHANGELOG.md .gitignore LICENSE kit.yaml docs scripts .github
 git -C /home/agent commit -m "<describe the change>"
 git -C /home/agent push -u origin "fix/<short-slug>"
-gh pr create --repo "$DEFINITION_REPO" --base main --head "fix/<short-slug>" \
+gh pr create --repo "${DEF_HOST:-github.com}/$DEFINITION_REPO" --base main --head "fix/<short-slug>" \
   --title "<title>" --body "<what and why>"
 ```
 
@@ -160,6 +163,6 @@ remote to push to", said out loud. Use fresh descriptive branch names; runtime s
 goes to this repo.
 
 The definition repo may sit on a different host than the systems the agent works on, so
-**every definition-repo call names its host** — `-R "$DEF_HOST/$DEFINITION_REPO"` for
-`gh pr`/`gh issue`, `--hostname "$DEF_HOST"` for `gh api`. The outer-repo `origin` URL
+**every definition-repo call names its host** — `-R "${DEF_HOST:-github.com}/$DEFINITION_REPO"`
+for `gh pr`/`gh issue`, `--hostname "${DEF_HOST:-github.com}"` for `gh api`. The outer-repo `origin` URL
 already carries it, so plain `git fetch`/`push` need nothing extra.

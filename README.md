@@ -65,6 +65,7 @@ minutes and it is what makes the assistant theirs.
 | --- | --- | --- |
 | `GITHUB_REPO_WORK` | No | `<owner>/<repo>` of a **private** repo backing up `work/` after every state-changing run. Unset = the state lives on the volume only and **cannot be reconstructed** if the volume is lost — there is no external system mirroring it. |
 | `DEF_HOST` | No | GitHub host of the definition repo when it is not `github.com`. |
+| `WORK_HOST` | No | GitHub host of `GITHUB_REPO_WORK` when it is not `github.com` — independent of `DEF_HOST`. |
 | Any config key, upper-cased | No | Overrides the stored value for that run (`OWNER_MEMBER_ID`, `TIMEZONE`, …). The env var always wins; the stored copy exists because scheduled runs start a fresh shell. |
 
 ### `work/CONFIG.md` — instance configuration

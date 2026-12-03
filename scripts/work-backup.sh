@@ -42,7 +42,9 @@ if ! command -v git >/dev/null 2>&1 || ! command -v tar >/dev/null 2>&1; then
   say "git/tar unavailable — skipping $MODE."; logev warn work_backup "git/tar unavailable — $MODE skipped"; exit 0
 fi
 
-REMOTE_URL="${WORK_BACKUP_REMOTE:-https://github.com/$GITHUB_REPO_WORK}"
+# One URL for backup and verifier alike (WORK_HOST for an enterprise host).
+. "$SCRIPT_DIR/lib/remote.sh" || { say "cannot source lib/remote.sh — skipping $MODE."; exit 0; }
+REMOTE_URL="$(work_remote_url)"
 
 # (Re)seed a usable clone in $LOCAL. tmpfs may be empty (fresh pod), stale, or
 # half-written (interrupted run) — validate and re-clone defensively.

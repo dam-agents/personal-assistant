@@ -41,7 +41,8 @@ connections:
       repository: the agent checks its own version and proposes changes to
       itself. Point GITHUB_REPO_WORK at a private repository to also back up
       work/ — without one, the owner's tasks and notes exist on the volume and
-      nowhere else. A definition repo off github.com also needs DEF_HOST.
+      nowhere else. A repo off github.com also needs its host: DEF_HOST for the
+      definition, WORK_HOST for the backup.
       Without this connection the agent runs local-only: it serves its owner in
       full, but cannot check its version, update itself, open a pull request, or
       back anything up. Granting it later needs no migration.

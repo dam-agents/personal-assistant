@@ -7,6 +7,19 @@ why lives in the PR and commit history, not here. Consumed by the version check
 ([docs/persistence.md](docs/persistence.md) → **Definition version & upgrade**);
 authoring rules: [docs/self-modification.md](docs/self-modification.md) §12.
 
+## 1.4.1 — 2026-12-03
+
+**Upgrade:**
+
+1. A `GITHUB_REPO_WORK` backup repo off github.com is reached through the new `WORK_HOST`
+   env var (README → **Environment variables**). An instance that set the undocumented
+   `WORK_BACKUP_REMOTE` keeps working unchanged; **owner-only:** replacing it with
+   `WORK_HOST` is optional.
+2. Run `bash "$HOME/scripts/verify-onboarding.sh" --live` and apply every `FAIL` line's
+   `fix:`. A new `warn live_definition_push` means the definition remote is read-only
+   here: definition changes stay local branches until a push credential for its host is
+   granted ([docs/persistence.md](docs/persistence.md) → **Local-only mode (no GitHub)**).
+
 ## 1.4.0 — 2026-10-12
 
 **Upgrade:**
