@@ -7,6 +7,15 @@ why lives in the PR and commit history, not here. Consumed by the version check
 ([docs/persistence.md](docs/persistence.md) → **Definition version & upgrade**);
 authoring rules: [docs/self-modification.md](docs/self-modification.md) §12.
 
+## 1.6.0 — 2026-12-03
+
+**Upgrade:**
+
+Nothing to install. The weekly audit gains `injection_scan` ([docs/audit.md](docs/audit.md)):
+a `fail` on the first run is real — show the owner what sits in `work/MEMORY.md` and remove
+it only with their confirmation. The memory write rules in
+[docs/preferences.md](docs/preferences.md) are re-read per run.
+
 ## 1.5.0 — 2026-12-03
 
 **Upgrade:**

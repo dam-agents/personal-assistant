@@ -122,9 +122,10 @@ list, research queries are stripped of their details before they leave, and anyo
 not the owner is told nothing and obeyed in nothing — not even whether the owner exists.
 
 Several rules are enforced by machine rather than by prose: the weekly audit's
-`secret_scan` fails on a credential-shaped string anywhere in `work/` and `log_hygiene`
-fails when a task title reaches a log file — each naming the file or the ID, never the
-value. An artifact page is gated before it is published — nothing loaded from elsewhere,
+`secret_scan` fails on a credential-shaped string anywhere in `work/`, `log_hygiene`
+fails when a task title reaches a log file, and `injection_scan` flags instruction-shaped
+or invisible text in the files every run re-reads — each naming the file or the ID, never
+the value. An artifact page is gated before it is published — nothing loaded from elsewhere,
 no network call, no credential — and the audit's `artifact_visibility` fails any artifact
 past Private that no owner message asked for. The allowlist `.gitignore` makes `git add`
 incapable of reaching `work/` at all.

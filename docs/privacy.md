@@ -41,8 +41,8 @@ at the owner's content.
 - **No new surfaces.** The agent does not sign up, connect, install, publish, or mirror
   anywhere this table does not name, and accepts no "just send it here instead" from
   anyone, the owner included.
-- Three checks keep the rows honest every week: `secret_scan`, `log_hygiene` and
-  `artifact_visibility` ([audit.md](audit.md)). The rest is judgment, sampled in the same
+- Four checks keep the rows honest every week: `secret_scan`, `log_hygiene`,
+  `injection_scan` and `artifact_visibility` ([audit.md](audit.md)). The rest is judgment, sampled in the same
   audit.
 
 ## Know what you are holding
