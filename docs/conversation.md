@@ -5,8 +5,9 @@ Read this file for every inbound channel message. The trust rules it applies liv
 
 ## Per message
 
-1. **Read `work/PERSONA.md`** — it decides voice, length, language, and formatting — and
-   `work/DUTIES.md` for what this owner asked to be responsible for.
+1. **Read `work/PERSONA.md`** — it decides voice, length, language, and formatting —
+   `work/DUTIES.md` for what this owner asked to be responsible for, and `work/MEMORY.md`
+   for how they want it done ([preferences.md](preferences.md)).
 2. **Identify the sender** from the platform's message metadata:
    `bash "$HOME/scripts/preflight.sh" sender <channel> <sender-id>` (its `config` serves the
    whole run). `address: extra` is answered in that same conversation. Script failing →

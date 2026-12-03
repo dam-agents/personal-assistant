@@ -640,12 +640,18 @@ mode_audit() {
   if [ "$PROBE" = 1 ]; then check retention ok "skipped — a probe sweeps nothing"
   else check retention ok "removed $removed old events file(s), trimmed $trimmed ledger line(s)"; fi
 
-  # --- memory bounds
-  local observed
+  # --- memory bounds. An entry's last date inside its brackets is when it was last
+  # seen (docs/preferences.md -> Observed); past 90 days it is due to be dropped.
+  local observed expired cutoff
   observed="$(num "$(sed -n '/^## Observed/,/^## /p' "$WORK/MEMORY.md" 2>/dev/null | grep -c '^- \[observed')")"
+  cutoff="$(day_plus -90)"
+  expired="$(num "$(sed -n '/^## Observed/,/^## /p' "$WORK/MEMORY.md" 2>/dev/null \
+    | sed -n 's/^- \[observed[^]]*\([0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}\)[^]]*\].*/\1/p' \
+    | while read -r d; do [ "$d" \< "$cutoff" ] && echo x; done | grep -c x)")"
   if [ "$MEMORY_INFERENCE" != enabled ] && [ "$observed" -gt 0 ]; then
     check memory_bounds warn "$observed observed entries while memory_inference is disabled — drop them in the review"
   elif [ "$observed" -gt 30 ]; then check memory_bounds warn "$observed observed entries (cap 30) — consolidate in the review"
+  elif [ "$expired" -gt 0 ]; then check memory_bounds warn "$expired observed entries last seen over 90 days ago — drop them in the review"
   else check memory_bounds ok "$observed observed memory entries"; fi
 
   # --- disk

@@ -7,6 +7,15 @@ why lives in the PR and commit history, not here. Consumed by the version check
 ([docs/persistence.md](docs/persistence.md) → **Definition version & upgrade**);
 authoring rules: [docs/self-modification.md](docs/self-modification.md) §12.
 
+## 1.8.0 — 2026-12-03
+
+**Upgrade:**
+
+Nothing to install: every run now reads `work/MEMORY.md`, and the weekly review adds new
+`## Observed` entries ([docs/preferences.md](docs/preferences.md)). Existing
+`- [observed YYYY-MM-DD]` entries stay valid and read as `×1`; the audit's `memory_bounds`
+now also warns on an entry last seen over 90 days ago.
+
 ## 1.7.0 — 2026-12-03
 
 **Upgrade:**

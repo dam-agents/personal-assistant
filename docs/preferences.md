@@ -32,17 +32,24 @@ The owner's own words about what to take care of and what to stay out of. Two se
 
 ## `work/MEMORY.md` — what the assistant learned
 
-Bounded, and written by two different routes:
+Read at the start of every run (`CLAUDE.md`). A `## Preferences` entry applies like the
+owner's standing instruction, inside the rules; an `## Observed` entry is a hint for
+defaults and wording, and loses to anything the owner says now. Bounded, and written by two
+different routes:
 
 - `## Preferences` — things the owner stated about how they want things done ("due dates
   are Fridays unless I say otherwise"). Written only on their instruction, never inferred:
   a standing rule needs standing words ("always", "from now on", "remember", "unless I
   say otherwise"); a request about one thing ("keep this one short") is done once and not
   written. These are **never dropped** by consolidation.
-- `## Observed` — patterns the agent noticed, each one line, dated, and tagged with where it
-  came from: `- [observed 2026-09-18] …`. Cap: 30 entries. An observation is written only
-  when it repeated at least twice and would change what the agent does next time. Requires
-  `memory_inference: enabled` ([config.md](config.md)) — `disabled` leaves the section
+- `## Observed` — patterns the agent noticed, one line each:
+  `- [observed 2026-09-18 · seen 2026-10-05 ×3] …` — first seen, last confirmed, times
+  confirmed (an entry with the first date only reads as `×1`, last seen that day). Cap: 30
+  entries. A new entry is written only by the weekly review (**Weekly consolidation** step 0),
+  and only when it repeated at least twice and would change what the agent does next time;
+  a conversation run at `dm_control: tasks`|`full` may only confirm an entry it sees again
+  — `seen` = today, `×n+1`, at most once per entry per day. Requires `memory_inference:
+  enabled` ([config.md](config.md)) — `disabled` leaves the section
   empty. Never a pattern about anyone but the owner ([privacy.md](privacy.md)).
 
 Every entry is grounded: you can name the owner messages it rests on. Never written, by
@@ -66,13 +73,19 @@ something the assistant now believes.
 ## Weekly consolidation
 
 Run once, in the weekly review ([review.md](review.md)). `memory_inference: disabled`
-skips steps 1–3 — there is nothing inferred to consolidate:
+skips steps 0–3 — there is nothing inferred to consolidate:
 
-1. Merge duplicate `## Observed` entries; keep the earliest date and the clearest wording.
-2. Promote an observation confirmed three times or more into `## Preferences` — **after
+0. **Notice** — a single run sees one message, so patterns are found here, over the week's
+   evidence: the review worklist (`done_week`, `dropped_week`, `open`, `stale`) and the
+   week's `work/INBOX.log` intents. A pattern already in `## Observed` is confirmed (as
+   above); a new one that held at least twice this week is added. Each entry passes the
+   rules above.
+1. Merge duplicate `## Observed` entries: earliest first date, latest `seen`, counts added,
+   the clearest wording.
+2. Promote an observation seen `×3` or more into `## Preferences` — **after
    asking the owner in the review message**, never silently.
-3. Drop `## Observed` entries older than 90 days that were never confirmed again, and
-   anything over the 30-entry cap, oldest first.
+3. Drop `## Observed` entries last seen more than 90 days ago, and anything over the
+   30-entry cap, least recently seen first.
 4. Never touch `## Preferences` entries, and never rewrite `PERSONA.md` or `DUTIES.md`
    during consolidation.
-5. Report the delta as one chat-UI line: `memory: merged X · promoted Y · dropped Z`.
+5. Report the delta as one chat-UI line: `memory: noticed N · confirmed C · merged X · promoted Y · dropped Z`.

@@ -172,7 +172,7 @@ What the assistant has learned about working with its owner. Rules: docs/prefere
 
 ## Observed
 
-<!-- noticed by the assistant: `- [observed YYYY-MM-DD] …`, max 30 entries -->
+<!-- noticed by the assistant: `- [observed YYYY-MM-DD · seen YYYY-MM-DD ×N] …`, max 30 entries -->
 EOF
 
 [ -f LESSONS.md ] || cat > LESSONS.md <<'EOF'
