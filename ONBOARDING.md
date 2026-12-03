@@ -294,8 +294,10 @@ every run. Module switches live in work/CONFIG.md, not here (docs/duties.md).
 
 7. **Where do we talk?** Confirm the channel the platform granted [`slack`] and ask for their
    **member ID** — you cannot look it up, they paste it (Slack: profile → ⋮ → *Copy member
-   ID*, `U…`). Say why it matters: *it is the only address I will ever message, and without
-   it I can reply to you but never start a conversation.*
+   ID*, `U…`). Say why it matters: *it is the only address I will ever message first, and
+   without it I can reply to you but never start a conversation.* If they will also write
+   from another channel the platform granted, take that one ID too [none] →
+   `owner_member_ids_extra` as `<channel>:<id>`, one per channel; it only ever gets replies.
 8. **May I message you on my own?** The morning brief and the Monday review only go out with
    this switch on [offer **yes**] → `channel_notifications`, `daily_brief`, `weekly_review`.
    Ask what time suits them; the defaults are 08:00 on weekdays and 08:30 on Monday.
@@ -333,6 +335,7 @@ Instance configuration for this assistant. Semantics: docs/config.md.
 - owner_name: alice
 - owner_channel: slack
 - owner_member_id: U0123ABCD
+- owner_member_ids_extra:
 - timezone: Europe/Prague
 - working_hours: 09:00-17:00
 - dm_control: full

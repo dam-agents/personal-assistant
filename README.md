@@ -75,7 +75,7 @@ Filled interactively at onboarding. Exact per-key semantics: [docs/config.md](do
 | Key | Filled by | Purpose |
 | --- | --- | --- |
 | `display_name`, `owner_name` | asked | What to call the assistant, and how it addresses its owner. |
-| `owner_channel`, `owner_member_id` | asked (ID pasted by the owner) | The one conversation partner. No message ever goes anywhere else. |
+| `owner_channel`, `owner_member_id`, `owner_member_ids_extra` | asked (IDs pasted by the owner) | The one conversation partner, with at most one extra address per other channel. Proactive messages go to `owner_member_id`; nobody else is ever messaged. |
 | `timezone`, `working_hours` | asked | Local dates for briefs, reviews and due dates; advisory hours. |
 | `dm_control` | asked (`answers` / `tasks` / `full`) | How much the owner may do from the channel. Missing → `tasks`. |
 | `channel_notifications`, `daily_brief`, `weekly_review` | asked, **opt-in** | Every message the agent starts by itself. Missing → off. |
@@ -128,8 +128,8 @@ value. An artifact page is gated before it is published — nothing loaded from 
 no network call, no credential — and the audit's `artifact_visibility` fails any artifact
 past Private that no owner message asked for. The allowlist `.gitignore` makes `git add`
 incapable of reaching `work/` at all.
-Against account takeover, `owner_member_id` can only be changed from the direct session, so
-no message can re-point the agent at a new address; conversely a "lock down" is honored
+Against account takeover, the owner addresses can only be changed from the direct session, so
+no message can re-point the agent or add an address; conversely a "lock down" is honored
 instantly from anywhere, because it only ever removes capability.
 
 ## Persistence

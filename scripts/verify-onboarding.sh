@@ -63,7 +63,7 @@ has_heading() { grep -qxF "$2" "$1" 2>/dev/null; }
 
 # Every key the runtime knows (docs/config.md). A bullet that is not on this list
 # is invisible to the runtime, so it FAILs rather than passing silently.
-KNOWN_KEYS="display_name owner_name owner_channel owner_member_id timezone working_hours
+KNOWN_KEYS="display_name owner_name owner_channel owner_member_id owner_member_ids_extra timezone working_hours
 dm_control channel_notifications daily_brief weekly_review audit_report
 duty_tasks duty_briefing duty_answers duty_drafting web_research
 stranger_policy memory_inference artifact_sharing
@@ -215,6 +215,20 @@ else
     (''|never|confirm) ;;
     (*) fail enum_artifact_sharing "artifact_sharing is not never|confirm" "set 'never' (no artifact past Private, even when asked) or 'confirm' (only on the owner's request or confirmation) (docs/privacy.md)" ;;
   esac
+  # the owner's other-channel addresses: what the shared reader rejects, the runtime
+  # ignores as a whole — so every bad entry is a FAIL, named by position, never by ID
+  xbad=0; xok=""
+  while read -r xst xa xb; do
+    case "$xst" in
+      (bad) xbad=$((xbad+1))
+            fail cfg_owner_member_ids_extra "entry $xa: $xb — no extra owner address is honored until fixed" \
+              "write '<slack|telegram>:<id>', one per channel other than owner_channel, or empty the value (docs/config.md); change it in the direct session only" ;;
+      (ok)  xok="${xok:+$xok, }$xa" ;;
+    esac
+  done <<EOF
+$(owner_extra "$(cfg owner_channel)")
+EOF
+  [ "$xbad" -gt 0 ] || [ -z "$xok" ] || ok cfg_owner_member_ids_extra "extra owner address on: $xok"
   tz="$(cfg timezone)"
   if [ -n "$tz" ] && ! TZ="$tz" date +%Y-%m-%d >/dev/null 2>&1; then
     fail config_timezone "timezone '$tz' is not accepted by date" "use an IANA name such as Europe/Prague (docs/config.md)"
