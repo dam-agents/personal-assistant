@@ -22,8 +22,9 @@
 #              schedules, work/VERSION and the sentinel exist.
 #   (none)     every offline block: definition, work/, CONFIG.
 #   --live     the offline blocks plus the "does it actually work" pass —
-#              remotes reachable, and one read-only `preflight.sh <mode>` per
-#              scheduled run type as end-to-end proof.
+#              remotes reachable (the definition one also pushable), and
+#              one read-only `preflight.sh <mode>` per scheduled run type as
+#              end-to-end proof.
 #
 # Exit 0 iff nothing FAILed.
 
@@ -241,6 +242,15 @@ if [ "$LIVE" = 1 ]; then
   if command -v git >/dev/null 2>&1 && [ -d "$HOME_DIR/.git" ]; then
     if git -C "$HOME_DIR" ls-remote origin HEAD >/dev/null 2>&1; then
       ok live_definition_remote "definition remote reachable"
+      # Reading is not writing: a public definition repo reads anonymously even
+      # when the only credential is for another host. Probe the push a definition
+      # PR needs — dry-run, so nothing reaches the remote.
+      if GIT_TERMINAL_PROMPT=0 git -C "$HOME_DIR" push --dry-run --no-verify -q origin \
+           HEAD:refs/heads/pa-push-probe >/dev/null 2>&1; then
+        ok live_definition_push "definition remote accepts a push — definition PRs available"
+      else
+        warn live_definition_push "definition remote is read-only here (no push credential for ${DEF_HOST:-github.com}) — version checks work, definition PRs do not (docs/persistence.md)"
+      fi
     elif [ -n "$(cfg definition_repo)" ]; then
       fail live_definition_remote "definition_repo is set but its remote cannot be reached" \
         "check the GitHub connection and 'gh auth setup-git', or clear definition_repo to run local-only (docs/persistence.md)"
@@ -252,11 +262,16 @@ if [ "$LIVE" = 1 ]; then
   fi
 
   if [ -n "${GITHUB_REPO_WORK:-}" ]; then
-    if git ls-remote "https://github.com/$GITHUB_REPO_WORK" HEAD >/dev/null 2>&1; then
+    if ! . "$SCRIPT_DIR/lib/remote.sh" 2>/dev/null; then
+      fail live_state_remote "cannot source scripts/lib/remote.sh — the backup URL is unknown" \
+        "restore scripts/lib/remote.sh from the definition repo (git -C \$HOME checkout -- scripts/lib)"
+    elif GIT_TERMINAL_PROMPT=0 git ls-remote "$(work_remote_url)" HEAD >/dev/null 2>&1; then
       ok live_state_remote "state backup remote reachable"
     else
-      fail live_state_remote "GITHUB_REPO_WORK is set but unreachable" \
-        "create the (private) repo and grant access, or unset the variable to run local-only (docs/persistence.md)"
+      # name the host, never the URL: WORK_BACKUP_REMOTE may embed a credential
+      where="${WORK_HOST:-github.com}"; [ -n "${WORK_BACKUP_REMOTE:-}" ] && where="the WORK_BACKUP_REMOTE URL"
+      fail live_state_remote "GITHUB_REPO_WORK is set but unreachable on $where" \
+        "create the (private) repo and grant access, set WORK_HOST when it is not on github.com, or unset GITHUB_REPO_WORK to run local-only (docs/persistence.md)"
     fi
   else
     warn live_state_remote "GITHUB_REPO_WORK unset — state lives on the volume only and is not reconstructable"
